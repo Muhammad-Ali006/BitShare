@@ -16,6 +16,7 @@ classifiers = [
     "Topic :: Security :: Cryptography",
 ]
 dependencies = ["cryptography>=42.0"]
+license = { text = "MIT" }
 
 [project.scripts]
 bitshare = "bitshare.cli:main"
