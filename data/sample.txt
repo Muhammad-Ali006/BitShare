@@ -1,0 +1,13 @@
+BitShare sample file.
+
+This file is used for testing the secure file-sharing workflow. It travels
+through the sender and receiver pipeline: it is encrypted with an authenticated
+cipher, its SHA-256 hash is computed for integrity, its key is protected with
+public-key cryptography, and a digital signature proves who sent it.
+
+If any byte of this file, its ciphertext, or the audit record changes, the
+receiver must detect the tampering and reject the file.
+
+Information Security & Cryptography - Semester Project
+BS Computer Science, 7th Semester
+COMSATS University Islamabad, Attock Campus

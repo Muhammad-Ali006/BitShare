@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+.venv*/
+*.spec
+.pytest_cache/
+
+data/keys/
+data/outbox/
+data/inbox/
+data/ledger.json
+data/peers.json
+data/*.pkg
