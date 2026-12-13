@@ -89,11 +89,15 @@ class KeyReader:
         return self
 
     def __exit__(self, exc_type, exc, traceback) -> bool:
+        self.restore()
+        return False
+
+    def restore(self) -> None:
         if self._raw and self._fd is not None and self._original is not None:
             import termios
 
             termios.tcsetattr(self._fd, termios.TCSADRAIN, self._original)
-        return False
+        self._raw = False
 
     def read(self) -> str:
         if os.name == "nt":
@@ -133,6 +137,7 @@ class MenuItem:
     key: str
     label: str
     enabled: bool = True
+    action: str | None = None
 
 
 def _first_enabled(items: list[MenuItem], start: int, reverse: bool = False) -> int:
@@ -214,10 +219,10 @@ def run_menu(
                 selected = _first_enabled(items, len(items) - 1, reverse=True)
             elif key == "enter":
                 if items[selected].enabled:
-                    return items[selected].key
+                    return items[selected].action or items[selected].key
             elif key in ("q", "Q", "escape", "interrupt"):
                 return None
             else:
                 for item in items:
                     if item.enabled and item.key.lower() == key.lower():
-                        return item.key
+                        return item.action or item.key
