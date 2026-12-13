@@ -11,6 +11,8 @@ dist/
 data/keys/
 data/outbox/
 data/inbox/
+data/evidence/
 data/ledger.json
 data/peers.json
+data/trusted_peers.json
 data/*.pkg
