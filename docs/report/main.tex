@@ -1,0 +1,550 @@
+\documentclass[A4paper,12pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{setspace}
+\usepackage{titlesec}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{hyperref}
+\usepackage{parskip}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{graphicx}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath, amsfonts, amssymb, amsthm}
+\usepackage{mathptmx}
+\usepackage{float}
+\usepackage{placeins}
+\usepackage{caption}
+\usepackage[table,xcdraw]{xcolor}
+\usepackage{listings}
+
+\graphicspath{{../screenshots/}{figures/}}
+
+\titleformat{\section}{\large\bfseries}{\thesection}{1em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{1em}{}
+
+\hypersetup{colorlinks=true, linkcolor=black, urlcolor=blue, citecolor=black}
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  breaklines=true,
+  frame=single,
+  columns=fullflexible,
+  showstringspaces=false,
+  captionpos=b
+}
+
+\newcommand{\shot}[3]{%
+  \begin{figure}[H]
+  \centering
+  \includegraphics[width=0.92\linewidth,height=0.31\textheight,keepaspectratio]{#1}
+  \caption{#2}
+  \label{fig:#3}
+  \end{figure}
+}
+
+\begin{document}
+
+\pagenumbering{gobble}
+\begin{center}
+\textsc{\huge COMSATS University Islamabad \\[0.4cm] Attock Campus}\\[0.6cm]
+
+\includegraphics[height=3.5cm]{comsats.jpg}
+
+\vspace{0.6cm}
+
+{\LARGE \textbf{Project Report}}\\[0.6cm]
+
+for\\[0.6cm]
+
+{\LARGE \textbf{BitShare}}\\[0.3cm]
+{\large Secure File Sharing and Digital Authentication System}\\[0.8cm]
+
+by\\[0.4cm]
+
+Hafiz Muhammad Ali\\
+Mudassar\\[0.4cm]
+
+CIIT/FA23-BCS-006/ATK\\
+CIIT/FA23-BCS-035/ATK\\[1.0cm]
+
+\textbf{Instructor}\\[0.3cm]
+Miss Javeria\\[1.2cm]
+
+\textbf{Bachelor of Science in Computer Science (2023--2027)}\\[0.4cm]
+\today
+\end{center}
+
+\newpage
+\pagenumbering{arabic}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyfoot[C]{\thepage}
+
+\section{Introduction}
+
+BitShare is a terminal application for secure file sharing between two devices on the
+same local network. A device creates a local identity, announces itself, pairs with a
+peer after a visible verification step, and sends a file that is encrypted, integrity
+checked, digitally signed, and recorded in a local audit ledger. The application also
+contains a Crypto Lab that demonstrates the algorithms required by the Information
+Security and Cryptography course brief.
+
+This report presents the problem, objectives, workflow, feature set, algorithms,
+libraries, implementation approach, and results. The application is an academic
+prototype. It is designed to show how several security services work together, not to
+provide a production file sharing service.
+
+\subsection{Problem Statement}
+
+A simple socket transfer moves bytes from one machine to another, but it does not hide
+the file, prove who sent it, detect a change, or leave a reliable record. A useful secure
+file sharing system must provide confidentiality, integrity, sender authentication,
+recipient authentication, and accountability. The project also has to demonstrate the
+required cryptographic algorithms in a form that can be shown during evaluation.
+
+\subsection{Objectives}
+
+\begin{itemize}[leftmargin=1.5em]
+  \item Provide a menu driven terminal interface for discovery, pairing, sending,
+        receiving, trust management, demonstrations, and audit review.
+  \item Encrypt files with a fresh key and nonce using AES-256-GCM or
+        ChaCha20-Poly1305.
+  \item Verify file integrity with SHA-256 and authenticated decryption.
+  \item Demonstrate RSA-OAEP key wrapping and an educational ElGamal example.
+  \item Demonstrate ECDH P-256 key agreement with HKDF-SHA256.
+  \item Sign files with RSA-PSS and bind identities to local X.509 certificates.
+  \item Record transfer events in a SHA-256 hash chain and detect tampering.
+  \item Show the required algorithms, workflow, sample input, and results in a short
+        reproducible report.
+\end{itemize}
+
+\subsection{Scope}
+
+The delivered application includes identity creation, certificate export, LAN discovery,
+manual IP fallback, six digit pairing, pinned device trust, encrypted transfer, offline
+packages, an audit ledger, and eight Crypto Lab demonstrations. It does not include a
+public certificate authority, certificate revocation, internet relay, NAT traversal, or
+a distributed ledger. These limits are stated again in Section~\ref{sec:limitations}.
+
+\section{System Workflow}
+
+The workflow has five main stages. First, the user creates a local identity. BitShare
+generates an RSA key pair, a test certificate authority, and a user certificate. The
+private key is encrypted with the user password. Second, the device announces its name,
+transfer port, and certificate fingerprint through UDP discovery. Third, two devices
+derive the same six digit verification code from their fingerprints. The user compares
+the code on both screens before the peer is pinned.
+
+After pairing, the sender connects to the receiver over TCP and sends an offer. The
+receiver checks the sender identity and decides whether to accept. If the offer is
+accepted, the sender builds a package with an encrypted file, a wrapped session key, and
+a signed manifest. The receiver verifies the package hash, signature, certificate
+fingerprint, file size, and plaintext hash before saving the file. Finally, the receiver
+writes the file to the inbox and appends a transfer event to the audit ledger.
+
+\begin{lstlisting}
+First run
+  display name and password
+  -> protected key store
+  -> RSA key pair
+  -> local test CA
+  -> user certificate
+
+Discovery
+  UDP announcement on port 37020
+  manual probe -> peer name, address, transfer port, fingerprint
+
+Pairing
+  both certificate fingerprints
+  -> six digit verification code
+  -> user confirms matching codes
+  -> peer fingerprint pinned
+
+Transfer
+  TCP connection on port 37021
+  HELLO -> OFFER -> ACCEPT or DECLINE
+  -> PAYLOAD chunks -> DONE -> COMPLETE
+  -> receiver verifies and saves file
+  -> ledger block appended
+\end{lstlisting}
+
+\section{Feature Guide}
+
+This section explains the main menu and the important subfeatures. Each feature is
+described briefly, with the security or networking method it uses.
+
+\subsection{Main Menu}
+
+The main menu is the entry point to the application. It shows the local display name and
+the first part of the certificate fingerprint. The menu supports arrow keys, Vim style
+keys, direct shortcut letters, Enter to select, and Q to quit. Each menu item opens a
+separate screen, and Esc or Q returns to the previous screen. The interface uses the
+terminal alternate screen, detects colour support, and falls back to simple ASCII when
+needed.
+
+\subsection{Scan and Send a File}
+
+The scan screen starts a UDP listener and broadcasts a discovery announcement every two
+seconds. Each peer row shows the device name, address, transfer port, shortened
+fingerprint, and trust status. If broadcast discovery is blocked, the user can press M
+and enter an address for a direct probe. After selecting a peer, the user can pair, send,
+or change trust. Sending uses TCP port 37021 and a length framed JSON protocol. The file
+is encrypted with AES-GCM or ChaCha20-Poly1305, the session key is wrapped with RSA-OAEP,
+and the manifest is signed with RSA-PSS.
+
+\subsection{Receive a File}
+
+The receive screen starts a TCP server and a discovery listener. When an offer arrives,
+the screen shows the sender name, certificate fingerprint, file name, size, trust status,
+and verification code. The receiver can accept, decline, or cancel. After acceptance,
+BitShare checks the package hash, sender signature, sender and recipient fingerprints,
+file size, and plaintext SHA-256. A valid file is saved to the inbox. The receiver can
+then pin the sender for future transfers. A declined offer closes without saving a file.
+
+\subsection{Trusted Devices}
+
+The trusted devices screen lists pinned peers by name and certificate fingerprint. A
+device is pinned after a successful pairing or after the user confirms an unknown sender
+during a transfer. The screen shows the full fingerprint and the time when the device was
+pinned. Pressing D removes a device from the trust store after confirmation. Removing
+trust does not delete received files or ledger records. The trust store is a local JSON
+file protected by strict parsing and version checks.
+
+\subsection{Crypto Lab Tasks 1 to 8}
+
+\subsubsection{Task 1: Classical Ciphers}
+
+Task 1 demonstrates a Caesar shift cipher and a Vigenère keyword cipher. The user enters
+plaintext, a shift value, and a keyword. The screen shows the plaintext, ciphertext, and
+decrypted text for both ciphers. The demonstration is educational and is not used to
+protect real files. It introduces substitution and polyalphabetic substitution before
+the modern ciphers used by the transfer workflow.
+
+\subsubsection{Task 2: File Encryption and Decryption}
+
+Task 2 encrypts the sample file with AES-256-GCM or ChaCha20-Poly1305. A fresh 256 bit
+key and nonce are created for each run. The screen shows plaintext and ciphertext sizes,
+the nonce, a shortened session key, and the plaintext SHA-256. Correct decryption
+succeeds. A wrong key and a modified ciphertext are both rejected by the authentication
+tag, which demonstrates authenticated encryption.
+
+\subsubsection{Task 3: SHA-256 Integrity}
+
+Task 3 computes the SHA-256 digest of the sample file and then computes it again after a
+small change. The two digests are different even though the change is small. The screen
+shows both values and reports that the file has changed. This is the same integrity check
+used during a transfer, where the receiver compares the declared hash with the hash of
+the received plaintext.
+
+\subsubsection{Task 4: RSA-OAEP and ElGamal}
+
+Task 4 generates a 2048 bit RSA key pair and encrypts a random session key with RSA-OAEP.
+The screen shows the key size, the wrapped key size, and the recovered session key. It
+also runs an educational ElGamal example with a small prime modulus. The screen explains
+that real key distribution also needs authentication, which BitShare provides through
+certificate fingerprints and the six digit pairing code.
+
+\subsubsection{Task 5: ECDH Key Agreement}
+
+Task 5 runs ECDH over the NIST P-256 curve. Two parties create key pairs, exchange public
+keys, and derive the same shared secret. HKDF-SHA256 expands that secret into a 32 byte
+key. The screen also compares RSA and ECC key sizes at similar security levels. The
+comparison shows why elliptic curve keys are smaller than RSA keys for the same general
+security target.
+
+\subsubsection{Task 6: Signature and Certificate}
+
+Task 6 signs the sample file with RSA-PSS and SHA-256. The signature verifies for the
+original file and fails after the file is modified. The screen also shows the local X.509
+certificate subject, issuer, fingerprint, validity period, and validation result. The
+local test CA signs the user certificate. This task shows how a signature proves the
+signer and how a certificate binds a name to a public key.
+
+\subsubsection{Task 7: Hash Chain Ledger}
+
+Task 7 displays the audit ledger and checks the full hash chain. Each block contains its
+data, the previous block hash, and its own SHA-256 hash. The screen validates the original
+chain and then validates a tampered copy. The tampered copy is rejected because a block
+hash no longer matches its contents. The ledger is local and does not claim distributed
+consensus.
+
+\subsubsection{Task 8: Cryptographic Mathematics}
+
+Task 8 demonstrates GCD, extended GCD, modular inverse, modular exponentiation, a
+probabilistic primality test, and finite field arithmetic. The user can enter two values
+and a prime modulus. The screen shows the results for addition, multiplication, inverse,
+power, and a generator in GF(p). These operations support RSA, ElGamal, and elliptic curve
+arithmetic.
+
+\subsection{Audit Ledger}
+
+The audit ledger screen shows the current chain status, block count, and block summaries.
+It validates the complete chain from the genesis block to the latest event. Each transfer
+adds a block with the direction, peer name, peer fingerprint, file name, size, file hash,
+and package hash. If a block is edited, its hash changes and the next link becomes invalid.
+The application also demonstrates tamper detection on a temporary copy so the real ledger
+is not damaged.
+
+\subsection{Offline Packages}
+
+Offline packages are an extra feature for situations where the two devices cannot be on
+the same network at the same time. The recipient exports a certificate, and the sender
+imports it to create a signed encrypted package. The package contains the encrypted file,
+the wrapped key, and the signed manifest. The recipient opens the package, verifies the
+sender fingerprint, and saves the file to the inbox. The event is added to the ledger.
+
+\subsection{Identity and Certificate}
+
+The identity screen shows the local certificate details and allows the certificate to be
+exported to the outbox. The identity consists of a display name, an RSA key pair, a user
+certificate, and a local test CA certificate. Private keys are encrypted with the password
+and stored under the keys folder. The certificate fingerprint is used by discovery,
+pairing, trust storage, and transfer verification.
+
+\subsection{Help and Task Map}
+
+The help screen gives a short map of the eight graded tasks, the basic transfer workflow,
+the data directory, and the keyboard controls. It is meant for a first time user or an
+evaluator who wants to understand the application without reading the source code. The
+screen also states that real files use authenticated encryption while the classical
+ciphers and ElGamal example are educational.
+
+\section{Algorithms and Libraries}
+
+\begin{table}[H]
+\centering
+\caption{Algorithms and libraries used in BitShare.}
+\label{tab:algorithms}
+\begin{tabularx}{\textwidth}{>{\bfseries}p{2.7cm} X}
+\toprule
+Area & Implementation \\
+\midrule
+Classical ciphers & Caesar shift and Vigenère keyword cipher \\
+File encryption & AES-256-GCM and ChaCha20-Poly1305 with fresh keys and nonces \\
+Integrity & SHA-256 for plaintext, ciphertext, manifest, and package checks \\
+Key wrapping & RSA-OAEP with a 2048 bit RSA key \\
+Key agreement & ECDH over NIST P-256 and HKDF-SHA256 \\
+Digital signature & RSA-PSS with SHA-256 \\
+Certificates & X.509 user certificate and local test certificate authority \\
+Audit & SHA-256 hash chain with previous hash links \\
+Mathematics & GCD, extended GCD, modular inverse, modular exponentiation, primality test, finite field GF(p) \\
+Language & Python 3.10 or newer \\
+Cryptography & \texttt{cryptography} 42 or newer \\
+Standard library & \texttt{socket}, \texttt{threading}, \texttt{json}, \texttt{hashlib}, \texttt{secrets}, \texttt{argparse}, \texttt{pathlib}, \texttt{unittest} \\
+Interface & Full screen terminal UI built with the Python standard library \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Implementation and Security Design}
+
+\subsection{Architecture}
+
+We divided the application into four parts. The \texttt{iscrypto} package contains the
+ciphers, hashes, asymmetric operations, signatures, certificates, packaging, and ledger.
+The \texttt{nearby} package contains discovery, pairing, protocol framing, trust storage,
+and transfer. The \texttt{ui} package contains the screen, theme, widgets, forms, and key
+decoding. The \texttt{app} module connects these parts into the menu, transfer, trust,
+audit, identity, and offline screens. This separation keeps cryptographic code independent
+from terminal rendering and makes testing easier.
+
+\subsection{Identity and Key Storage}
+
+On first run, the application asks for a display name and a password of at least eight
+characters. It generates a 2048 bit RSA key pair and a local test CA, then issues an X.509
+certificate for the user. The private key is encrypted with a password derived key and
+written to the key store. The certificate fingerprint is used as the device identity. The
+application never hard codes private keys or passwords.
+
+\subsection{Discovery and Pairing}
+
+Each running instance listens for UDP announcements on port 37020 and broadcasts its own
+announcement every two seconds. An announcement contains the display name, TCP transfer
+port, and certificate fingerprint. A manual IP probe sends a query to a known address and
+waits for the same announcement. The scanning screen removes a peer after ten seconds
+without an announcement.
+
+The six digit verification code is derived from a SHA-256 digest over the two sorted
+certificate fingerprints and a domain separator. Both devices sort the fingerprints, so
+they derive the same code. The user compares the code on both screens before the peer is
+pinned. This step makes a silent key substitution visible to the user.
+
+\subsection{Transfer Package}
+
+The sender and receiver use a length framed JSON protocol. The main message sequence is
+HELLO, OFFER, ACCEPT or DECLINE, PAYLOAD, DONE, and COMPLETE. A package contains the
+encrypted file, the wrapped session key, the sender certificate, and a signed manifest.
+The file is encrypted with a fresh 256 bit key. RSA-OAEP protects that key for the
+recipient, and RSA-PSS signs the manifest. The receiver checks the package hash, the
+signature, the sender and recipient fingerprints, the file size, and the plaintext hash
+before saving the file.
+
+\subsection{Audit Ledger}
+
+The ledger is a local JSON file with a chain of blocks. Each block stores event data, the
+previous block hash, and its own SHA-256 hash. The ledger validates the whole chain when
+it is loaded and when the audit screen runs. A changed block produces a different hash and
+breaks the next link. The application demonstrates tampering on a copy of the ledger, so
+the real audit record is not modified.
+
+\subsection{Terminal Interface}
+
+The interface uses the alternate screen buffer and clears the screen before each render.
+It detects colour and Unicode support and falls back to ASCII when needed. Menus support
+arrow keys, Vim style keys, Home and End, and direct shortcut letters. Text forms support
+masked password entry, scrolling output, and a background input pump. The input pump keeps
+transfer progress and incoming offers responsive while the screen is being redrawn.
+
+\section{Results and Discussion}
+
+\subsection{Sample Input}
+
+The sample input file is \texttt{data/sample.txt}. It contains a short description of the
+test workflow and a statement that any change to the file, ciphertext, or audit record
+must be detected. The same file is used by Task 2, Task 3, Task 6, and the demonstration
+runner. The report appendix includes the complete demonstration transcript.
+
+\lstinputlisting[caption={Sample input file used by the demonstrations and transfer test.},label={lst:sample}]{../../data/sample.txt}
+
+\subsection{Task Results}
+
+\begin{table}[H]
+\centering
+\caption{Observed results for the eight graded tasks.}
+\label{tab:results}
+\begin{tabularx}{\textwidth}{>{\bfseries}p{1.1cm} X X}
+\toprule
+Task & Observation & Result \\
+\midrule
+1 & Caesar and Vigenère round trips recovered the original text & PASS \\
+2 & Correct decryption succeeded; wrong key and modified ciphertext were rejected & PASS \\
+3 & Original and modified files produced different SHA-256 digests & PASS \\
+4 & RSA-OAEP recovered the session key; ElGamal recovered its message & PASS \\
+5 & Both ECDH parties derived the same HKDF key & PASS \\
+6 & RSA-PSS verified the original file; modified data failed; certificate was valid & PASS \\
+7 & The ledger validated and the tampered copy was rejected & PASS \\
+8 & Number theory and finite field results matched the expected values & PASS \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Automated Tests}
+
+We verified the project with the following commands:
+
+\begin{lstlisting}
+python -m compileall -q bitshare
+python -m unittest discover tests -v
+\end{lstlisting}
+
+The automated suite passes. It covers authenticated encryption, wrong key and tampered
+ciphertext failures, RSA-OAEP, ElGamal, ECDH, signatures, certificates, ledger tampering,
+package tampering, discovery, pairing, trust storage, framing limits, loopback transfers,
+declined offers, untrusted peers, wrong fingerprints, form input, and application event
+logging. The suite is also used before a release build.
+
+\subsection{Screenshots}
+
+The following screenshots show the running application. Each caption names the feature
+that the screen demonstrates.
+
+\shot{01-main-menu.png}{Main menu. Access to all BitShare features after identity unlock.}{main}
+\shot{02-classical.png}{Task 1: Classical ciphers. Caesar and Vigenère encryption and decryption results.}{classical}
+\shot{03-encryption.png}{Task 2: File encryption and decryption. AES-GCM result with wrong key and tampered ciphertext rejection.}{encryption}
+\shot{04-hash.png}{Task 3: SHA-256 integrity. Original and modified file digest comparison.}{hash}
+\shot{05-rsa.png}{Task 4: RSA-OAEP and ElGamal. Session key wrapping and educational ElGamal result.}{rsa}
+\shot{06-ecdh.png}{Task 5: ECDH key agreement. P-256 shared secret, HKDF output, and RSA versus ECC comparison.}{ecdh}
+\shot{07-signature.png}{Task 6: Signature and certificate. RSA-PSS verification and X.509 certificate check.}{signature}
+\shot{08-ledger.png}{Task 7: Blockchain validation. Hash chain validation and tamper detection.}{ledger}
+\shot{09-math.png}{Task 8: Cryptographic mathematics. Number theory and finite field results.}{math}
+\shot{10-scan.png}{Scan and send. Nearby device discovery and peer selection.}{scan}
+\shot{11-pairing.png}{Pairing. Six digit verification code confirmation before the peer is trusted.}{pairing}
+\shot{12-send.png}{Secure transfer. Encrypted file transfer progress.}{send}
+\shot{13-receive.png}{Receive a file. Incoming offer with sender identity, file details, and verification code.}{receive}
+\shot{14-inbox.png}{Inbox. Received file saved successfully and shown in the application.}{inbox}
+\shot{15-audit.png}{Audit ledger. Real transfer event recorded in the hash chain.}{audit}
+
+\subsection{Security Discussion}
+
+The design rejects several important failure cases. A wrong symmetric key or modified
+ciphertext fails the authenticated encryption check. A modified signed file fails RSA-PSS
+verification. A tampered ledger block breaks the hash chain. An untrusted device is
+rejected unless the user pairs it or confirms it during a transfer. The six digit code
+makes a key substitution visible before the peer is pinned.
+
+The system does not protect against a compromised endpoint. If an attacker controls one
+of the laptops, the local key store, the screen, or the file system, the security model
+cannot prevent data theft or false screen content. BitShare also does not provide
+certificate revocation, a public trust root, or protection against a malicious local
+administrator.
+
+\subsection{Limitations}
+\label{sec:limitations}
+
+BitShare works on the same local network and does not support internet relay or NAT
+traversal. It supports one transfer session at a time. The certificate authority is local
+and intended for demonstration. The audit ledger is local to each machine and is not a
+distributed blockchain. The application does not include certificate revocation, a
+central user directory, resumable transfers, or a graphical client. These limits are
+acceptable for an academic prototype and are stated in the README.
+
+\section{Conclusion and Future Work}
+
+BitShare combines a terminal interface, local identity, LAN discovery, pairing, encrypted
+transfer, signatures, certificates, offline packages, and a tamper evident audit ledger in
+one application. The Crypto Lab demonstrates all eight required tasks, and the automated
+suite checks both successful operations and negative security cases.
+
+Future work includes a shared certificate authority with revocation, resumable transfers,
+multiple simultaneous sessions, a graphical client, optional encryption at rest for the
+ledger, and a signed update process. A production version would also need audited key
+storage and a clear security review before deployment.
+
+\begin{thebibliography}{99}
+\bibitem{fips197} National Institute of Standards and Technology, ``Advanced Encryption Standard (AES),'' FIPS Publication 197, 2001.
+\bibitem{gcm} National Institute of Standards and Technology, ``Recommendation for Block Cipher Modes of Operation: Galois/Counter Mode (GCM) and GMAC,'' SP 800-38D, 2007.
+\bibitem{fips180} National Institute of Standards and Technology, ``Secure Hash Standard (SHS),'' FIPS Publication 180-4, 2015.
+\bibitem{rfc8439} Y. Nir and A. Langley, ``ChaCha20 and Poly1305 for IETF Protocols,'' RFC 8439, 2018.
+\bibitem{rfc8017} K. Moriarty, B. Kaliski, J. Jonsson, and A. Rusch, ``PKCS \#1: RSA Cryptography Specifications Version 2.2,'' RFC 8017, 2016.
+\bibitem{sec1} Certicom Research, ``SEC 1: Elliptic Curve Cryptography,'' Standards for Efficient Cryptography, 2009.
+\bibitem{rfc5869} H. Krawczyk and P. Eronen, ``HMAC-based Extract-and-Expand Key Derivation Function (HKDF),'' RFC 5869, 2010.
+\bibitem{rfc5280} D. Cooper et al., ``Internet X.509 Public Key Infrastructure Certificate and CRL Profile,'' RFC 5280, 2008.
+\bibitem{cryptography} The Python Cryptographic Authority, ``cryptography: Python package for cryptographic recipes and primitives,'' project documentation.
+\bibitem{brief} COMSATS University Islamabad, Attock Campus, ``Semester Project: Secure File Sharing and Digital Authentication System,'' Information Security \& Cryptography, 2026.
+\end{thebibliography}
+
+\appendix
+\section{Reproduction Commands}
+
+\begin{lstlisting}
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+python -m bitshare
+python -m bitshare --demo
+python -m bitshare.demo --file data/sample.txt
+python -m unittest discover tests -v
+\end{lstlisting}
+
+\section{Demonstration Procedure}
+
+A short evaluation can follow these steps. Start BitShare on both laptops and unlock the
+local identity. On the receiving laptop, open \textbf{Receive a file}. On the sending
+laptop, open \textbf{Scan and send a file} and wait for the peer or use the manual IP
+option. Pair the devices and compare the six digit code before confirming. Send
+\texttt{data/sample.txt}, review the sender details on the receiver, accept the offer, and
+open the inbox message. Finally, open the audit ledger on both devices and show that the
+transfer event was added to the chain. The Crypto Lab can then be used to demonstrate any
+of the eight graded tasks.
+
+\section{Demonstration Transcript}
+
+\lstinputlisting[caption={Non-interactive transcript for Tasks 1 to 8.},label={lst:demo}]{../evidence/demo_transcript.txt}
+
+\end{document}
