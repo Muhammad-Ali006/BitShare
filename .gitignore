@@ -16,3 +16,9 @@ data/ledger.json
 data/peers.json
 data/trusted_peers.json
 data/*.pkg
+
+docs/report/*.aux
+docs/report/*.log
+docs/report/*.out
+docs/report/*.build.log
+docs/report/*.pdf
