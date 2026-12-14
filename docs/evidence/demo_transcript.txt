@@ -1,0 +1,115 @@
+BitShare crypto demonstration
+Task 1 - Classical ciphers
+Plaintext       : BitShare protects files
+Caesar shift    : 3
+Caesar cipher   : ElwVkduh surwhfwv ilohv
+Caesar decrypt  : BitShare protects files
+Vigenere key    : LEMON
+Vigenere cipher : MmfGulvq dezxqqgd juzrd
+Vigenere decrypt: BitShare protects files
+Round trip      : PASS
+
+Classical ciphers are educational only and never protect real files.
+
+----------------------------------------------------------------
+Task 2 - Authenticated file encryption
+File            : sample.txt
+Cipher          : aes-256-gcm
+Plaintext bytes : 591
+Ciphertext bytes: 607
+Nonce           : ff518766514c137b4daa8212
+Session key     : 9bbf71bec2b137c2112176c1b9ef4...
+Correct decrypt : PASS
+Wrong key       : PASS - authentication rejected it
+Tampered data   : PASS - authentication rejected it
+Plaintext SHA256: 57e150653e5ea29fec4a26ab68cd2be6c5ded45df7dd35371e97848c6a263d7e
+
+----------------------------------------------------------------
+Task 3 - SHA-256 integrity
+File             : sample.txt
+Original SHA-256 : 57e150653e5ea29fec4a26ab68cd2be6c5ded45df7dd35371e97848c6a263d7e
+Modified SHA-256 : 1b3db99f7fc0ab440d5b470b4f889711d5374bf9eb826319ebaad1063581643e
+Original == modified: False
+Result           : PASS - any modification changes the digest
+
+----------------------------------------------------------------
+Task 4 - RSA-OAEP and ElGamal
+RSA key size       : 2048 bits
+Wrapped session key: 256 bytes
+Session key        : 023941a4f3d7a35f7e7bc05c5b5f6...
+RSA unwrap         : PASS
+
+ElGamal educational demo (small modulus):
+p = 3210308483  g = 2  x = 2005662916  y = 2365034974
+message = 2928190497  c1 = 1390196022  c2 = 1267104019
+recovered = 2928190497  result = PASS
+
+Key distribution: the receiver authenticates the sender key with a
+certificate fingerprint and a 6-digit SAS before transferring a file.
+
+----------------------------------------------------------------
+Task 5 - ECDH key agreement
+Curve              : NIST P-256 (SECP256R1)
+Alice derived key  : 9f39f26e41f36df82a4f26765d2fe...
+Bob derived key    : 9f39f26e41f36df82a4f26765d2fe...
+Shared secret match: PASS
+HKDF               : SHA-256, info='bitshare/ecdh/v1', 32-byte key
+
+RSA vs ECC comparison:
+  RSA-2048   key=2048 bits  security=112 bits  bytes=256
+  RSA-3072   key=3072 bits  security=128 bits  bytes=384
+  ECC P-256  key= 256 bits  security=128 bits  bytes= 32
+  ECC P-384  key= 384 bits  security=192 bits  bytes= 48
+
+----------------------------------------------------------------
+Task 6 - Digital signature and certificate
+File                : sample.txt
+Signature algorithm : RSA-PSS-SHA256
+Signature bytes     : 256
+Signature valid     : PASS
+Modified file       : PASS - signature rejected it
+
+Certificate subject : Demo User
+Certificate issuer  : BitShare Test CA
+Fingerprint         : 532f11406a77815979eea4b3b1a7d0e841205558eeca9dbe0e5af1e0eff3c177
+Valid from          : 2026-12-14T05:42:15+00:00
+Valid until         : 2027-12-14T05:47:15+00:00
+Certificate check   : PASS - certificate is valid
+
+----------------------------------------------------------------
+Task 7 - Hash-chain audit ledger
+Chain status : PASS - chain is valid
+Blocks       : 2
+
+  #0   genesis          553dde612258c...
+  #1   demo             sample.txt 44fff72b57783...
+
+Tampered copy: PASS - rejected
+Reason       : block 1 hash does not match its contents
+
+----------------------------------------------------------------
+Task 8 - Cryptographic mathematics
+gcd(17, 31)                  = 1
+extended_gcd(17, 31)        = (1, 11, -6)
+mod_pow(17, 31, 97)   = 15
+is_probable_prime(97)   = True
+mod_inverse(17, 97)     = 40
+
+Finite field GF(97):
+  17 + 31 = 48
+  17 * 31 = 42
+  17^-1    = 40
+  17^31   = 15
+  generator = 5
+
+These operations underpin RSA (modular exponentiation and inverse),
+ElGamal (finite-field arithmetic), and ECDH (finite-field curves).
+
+----------------------------------------------------------------
+Security tests
+1. Wrong key           -> authenticated decryption fails
+2. Tampered ciphertext -> authentication tag fails
+3. Modified signed file-> RSA-PSS verification fails
+4. Tampered ledger block -> hash-chain validation fails
+5. Untrusted peer      -> transfer requires pairing or explicit confirmation
+6. Wrong fingerprint   -> discovered device identity is rejected
